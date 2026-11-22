@@ -43,7 +43,7 @@ STORAGE_FOLDER          # default: line-sync (canonical catalog folder)
 STORAGE_EXTRA_FOLDERS   # optional extra list prefixes; usually unset
 ```
 
-LINE / image APIs (same `LINE_SYNC_API_KEY`):
+Legacy LINE / image APIs (kept temporarily as a rollback path; GAS now connects directly to Supabase):
 
 | Method | Path | Role |
 |--------|------|------|

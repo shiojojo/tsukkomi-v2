@@ -1,6 +1,10 @@
 # LINE Cron Answer Sync
 
-This document describes how the Google Apps Script (GAS) bot syncs text-topic answers into the tsukkomi v2 database.
+## Current GAS connection
+
+`oogiriLineBot` now sends LINE answer batches directly to Supabase REST API; it no longer needs the Vercel `/api/line-ingest` endpoint for normal operation. Configure `SUPABASE_SECRET_KEY` in GAS Script Properties and follow the GAS project's README for verification. Keep the Vercel endpoint available only as a rollback path until direct sync has been tested in production.
+
+This document describes the legacy Vercel ingestion endpoint contract used as a temporary rollback path while the GAS direct-Supabase flow is verified.
 
 ## API endpoint
 

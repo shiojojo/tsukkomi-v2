@@ -35,7 +35,9 @@ There is **no** server `/api/upload-image`. Catalog writes go through this CLI.
 - CLI: `VITE_SUPABASE_URL`, `SUPABASE_SECRET_KEY`; optional `STORAGE_BUCKET` / `STORAGE_FOLDER`
 - Unused rebuild API still needs `LINE_SYNC_API_KEY` on the server (see below)
 
-## Unused image URLs (monthly sheet rebuild)
+## Legacy unused-image endpoint (rollback only)
+
+The GAS monthly rebuild now lists Storage objects and used `topics.image` rows directly from Supabase. It does not need this endpoint during normal operation. Keep the endpoint until the direct GAS flow is verified; then it can be removed.
 
 - **Method:** `GET`
 - **Path:** `/api/unused-image-urls`
