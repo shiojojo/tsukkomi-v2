@@ -30,10 +30,9 @@ Required local env keys:
 VITE_SUPABASE_URL
 VITE_SUPABASE_PUBLIC_KEY
 SUPABASE_SECRET_KEY
-LINE_SYNC_API_KEY
 ```
 
-`SUPABASE_SECRET_KEY` and `LINE_SYNC_API_KEY` must not use a `VITE_` prefix.
+`SUPABASE_SECRET_KEY` must not use a `VITE_` prefix.
 
 Optional server-only env keys:
 
@@ -42,13 +41,6 @@ STORAGE_BUCKET          # default: images
 STORAGE_FOLDER          # default: line-sync (canonical catalog folder)
 STORAGE_EXTRA_FOLDERS   # optional extra list prefixes; usually unset
 ```
-
-Legacy LINE / image APIs (kept temporarily as a rollback path; GAS now connects directly to Supabase):
-
-| Method | Path | Role |
-|--------|------|------|
-| `POST` | `/api/line-ingest` | Sync text/image answers from GAS (see `docs/line-sync.md`) |
-| `GET` | `/api/unused-image-urls` | Storage − used topic image keys; GAS monthly sheet rebuild |
 
 Image catalog flow: local upload → Storage `line-sync/` → GAS sheet「画像」holds unused public URLs → daily LINE pick from the sheet → answers sync creates topics → monthly rebuild drops used URLs. GAS triggers are documented in the `oogiriLineBot` README.
 
@@ -87,7 +79,7 @@ For production-sensitive fixes, run both tests and a production build. React Rou
 ## Security Notes
 
 - Public client env may use `VITE_`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLIC_KEY`.
-- Server secrets must not use `VITE_`: `SUPABASE_SECRET_KEY`, `LINE_SYNC_API_KEY`.
+- Server secrets must not use `VITE_`: `SUPABASE_SECRET_KEY`.
 - User authentication is intentionally not enforced in this app. Treat write endpoints and service-role access as server-side trust boundaries.
 - Dependency install hardening is configured in `pnpm-workspace.yaml`.
 - Dependency build scripts are denied by default. Only reviewed packages should be added to `allowBuilds`; currently approved: `esbuild` only.

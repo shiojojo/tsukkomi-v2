@@ -44,4 +44,4 @@ export {
   getVotesByForAnswers,
 } from './db/votes';
 
-// Line Sync domain - moved to direct import in api.line-ingest.ts to avoid browser bundling
+// LINE sync is handled by oogiriLineBot directly through Supabase.

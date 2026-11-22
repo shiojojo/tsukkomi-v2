@@ -615,7 +615,7 @@ export const getAnswers = withTiming(_getAnswers, 'getAnswers', 'answers');
 - **開発環境 (`npm run dev`)**: 実行時間と引数をコンソールログ出力
 - **本番環境**: ログ出力なし、最小限のオーバーヘッドのみ
 
-**適用対象**: `lib/db/` 配下の全 DB 関数（topics.ts, answers.ts, comments.ts, users.ts, votes.ts, lineSync.ts）
+**適用対象**: `lib/db/` 配下の全 DB 関数（topics.ts, answers.ts, comments.ts, users.ts, votes.ts）
 
 **ログ出力例**:
 

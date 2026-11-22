@@ -9,9 +9,6 @@ export default defineConfig(({ mode }) => {
   if (env.SUPABASE_SECRET_KEY && !process.env.SUPABASE_SECRET_KEY) {
     process.env.SUPABASE_SECRET_KEY = env.SUPABASE_SECRET_KEY;
   }
-  if (env.LINE_SYNC_API_KEY && !process.env.LINE_SYNC_API_KEY) {
-    process.env.LINE_SYNC_API_KEY = env.LINE_SYNC_API_KEY;
-  }
   if (env.STORAGE_BUCKET && !process.env.STORAGE_BUCKET) {
     process.env.STORAGE_BUCKET = env.STORAGE_BUCKET;
   }

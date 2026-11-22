@@ -29,7 +29,6 @@ Set these in Vercel Project Settings for each target environment that runs the a
 VITE_SUPABASE_URL=https://<your-project>.supabase.co
 VITE_SUPABASE_PUBLIC_KEY=<your-publishable-or-anon-key>
 SUPABASE_SECRET_KEY=<your-service-role-key>
-LINE_SYNC_API_KEY=<shared-secret-for-line-ingest>
 ```
 
 Optional:
@@ -39,14 +38,13 @@ STORAGE_BUCKET=images
 STORAGE_FOLDER=line-sync
 ```
 
-LINE image APIs (same `LINE_SYNC_API_KEY`): `GET /api/unused-image-urls`. Catalog uploads use local `pnpm upload:images` (see `docs/image-upload.md`).
+LINE bot synchronization and unused-image listing run from GAS directly against Supabase; Vercel does not expose those endpoints. Catalog uploads use local `pnpm upload:images` (see `docs/image-upload.md`).
 
 Important:
 
 - Do not create `VITE_SUPABASE_SECRET_KEY`.
-- Do not create `VITE_LINE_SYNC_API_KEY`.
 - Any `VITE_` variable can be bundled into client code.
-- `SUPABASE_SECRET_KEY` is required for server-side answer search and favorites.
+- `SUPABASE_SECRET_KEY` is required by server-side app loaders and must remain server-only while the Vercel-hosted web app is deployed.
 
 ## Dependency Security
 

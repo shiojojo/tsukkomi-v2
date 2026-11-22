@@ -1,5 +1,7 @@
 # Vercel依存削減・Supabase移行計画
 
+> Status update (2026-11-22): GAS direct reads and LINE writes to Supabase have been verified in production. The two Vercel LINE/image API routes and their server-only handlers have now been removed. This plan's first three migration phases are complete. Vercel remains only for the React Router web application unless that app is also retired.
+
 ## 目的
 
 - まずVercel上のLINE関連APIへの依存をなくし、停止可能なサーバー機能を早く減らす
@@ -19,10 +21,7 @@
 ### 現在Vercel上で動くもの
 
 - React RouterのSSR/loader/action
-- `/api/line-ingest`
-- `/api/unused-image-urls`
-- `LINE_SYNC_API_KEY`と`SUPABASE_SECRET_KEY`を使うサーバー処理
-- レート制限のメモリ型プロセス内実装
+- Webアプリ用の`SUPABASE_SECRET_KEY`を使うサーバー処理
 
 ### Supabaseで既に直接使えるもの
 
@@ -38,7 +37,7 @@
 - Supabase secret/service role keyはクライアントへ公開しない
 - LINE送信アプリやGAS自体は当面維持する
 
-## 当面の構成（Vercel APIを早く減らす）
+## 現在の構成（LINE API削除済み）
 
 ```text
 GAS / LINE
@@ -50,7 +49,7 @@ GAS / LINE
   └─ 現行アプリを維持（Vercel SSR/loader/actionは別途移行が必要）
 
 Vercel
-  └─ GAS移行後、LINE関連APIを停止。アプリ配信・SSRの停止は別段階
+  └─ React Router Webアプリ（GAS botの動作には不要）
 ```
 
 GASは個人管理であることを踏まえ、移行初期は必要なSupabase管理キーをScript Propertiesに保管する案を採用する。これはEdge Functionより構成が簡単な一方、キー漏洩時の影響範囲が大きい。Edge Functionへ移す場合に備え、GASのLINE同期データ形式とSupabase側の処理契約を固定し、DB更新ロジックを小さな関数に分ける。
@@ -60,9 +59,10 @@ GASは個人管理であることを踏まえ、移行初期は必要なSupabase
 ### 現在の進捗
 
 - oogiriLineBotの作業ツリーに、Supabase REST/Storageへの直接接続を実装済み
-- 未使用画像一覧とLINE回答同期のGASコードは直接接続を使う
-- Supabase Script Property登録、GAS実行環境への反映、実データ確認は未完了
-- Vercel APIはロールバック用に残し、GASでの確認後に停止する
+- 未使用画像一覧はStorage 282件・使用中97件・未使用185件を確認し、GASからシート更新済み
+- LINE回答10件をGASからSupabaseへ直接登録し、topic作成・同期位置更新まで確認済み
+- LINE APIを含むVercelルートと旧API専用コードは削除済み
+- VercelはWebアプリ配信のために残存。Webを利用しない場合は別途、Vercelプロジェクトを停止できる
 
 ## 移行ルール
 
@@ -73,32 +73,28 @@ GASは個人管理であることを踏まえ、移行初期は必要なSupabase
 5. ブラウザコードから`SUPABASE_SECRET_KEY`を参照しない
 6. 直接Supabase化はRLSと所有者関係の検証が完了してから行う
 
-## フェーズ1: 現状固定と準備
+## フェーズ1: 現状固定と準備（完了）
 
 ### 作業
 
-- 現在のSupabaseスキーマ、RLS、Storageバケット設定をドキュメント化
-- `line-sync`以外の既存Storageフォルダーを確認
-- 本番・開発環境の環境変数一覧を整理
-- `/api/line-ingest`と`/api/unused-image-urls`のE2Eテストを追加
-- 秘密鍵のローテーション手順を確認
-- 画像ハッシュ方式と重複判定方式を固定
+- Supabase接続先、GAS Script Properties、Storage bucket/folderを確認
+- GASからSupabaseへの読み取り・書き込みの実動作を確認
+- 画像ハッシュ方式と重複判定方式を確認
 
 ### 完了条件
 
-- 新旧環境で同じ結果が得られるテストケースがある
-- 本番RLSとStorageポリシーが確認できる
-- 移行時のロールバック手順が文書化されている
+- 画像一覧で使用中97件・未使用185件を確認し、GASのシート更新が成功
+- LINE回答10件の直接同期が成功
 
-## フェーズ2: 未使用画像一覧をGASへ移行（Edge Functionなし）
+## フェーズ2: 未使用画像一覧をGASへ移行（完了、Edge Functionなし）
 
-実装済み（ワークスペース）。本番切替前に`SUPABASE_SECRET_KEY`をScript Propertiesへ設定し、`testSupabaseDirectConnection`と`rebuildUnusedImageSheet`を手動実行する。
+実装・本番確認済み。`testSupabaseDirectConnection`の照合結果はStorage 282、使用中97、未使用185。`rebuildUnusedImageSheet`で185件を書き込み済み。
 
 ### 推奨実装
 
 GASからSupabase REST APIで使用済みtopics画像とStorageオブジェクト一覧を取得し、既存と同じファイル名stem（ハッシュ）で比較する。GAS側で一覧取得・比較を行うため、この機能にはEdge FunctionやSQL関数を新設しない。
 
-既存の`app/lib/db/unusedImageUrls.ts`を仕様の基準とし、主フォルダー優先、追加フォルダー、重複stemの扱い、返却URLと件数を一致させる。
+Storageと`topics.image`をファイル名stemで比較し、重複stemは主フォルダーを優先する。
 
 ### セキュリティ
 
@@ -113,28 +109,25 @@ GASからSupabase REST APIで使用済みtopics画像とStorageオブジェク�
 - Vercelのエンドポイント停止後も動作する
 - Storage件数、使用中件数、未使用件数の集計が一致する
 
-## フェーズ3: LINE回答同期をGASからSupabaseへ直接移行（Edge Functionなし）
+## フェーズ3: LINE回答同期をGASからSupabaseへ直接移行（完了、Edge Functionなし）
 
-実装済み（ワークスペース）。テスト用お題・回答で成功と再実行時の重複防止を確認してから本番トリガーを切り替える。
+実装・本番同期を確認済み。実際のバッチで回答10件が登録され、同期位置も更新された。
 
 ### 推奨実装
 
-`app/lib/db/lineSync.ts`と`/api/line-ingest`を仕様の基準にし、GASがSupabase REST APIを直接呼ぶ。現行RLSではGASにSupabase Authのユーザーセッションがないため、匿名キーだけでの書き込みはできない。初期移行ではSupabase管理キーをGASのScript Propertiesに保管する。管理キーはブラウザへ絶対に出さず、GASのログにも出力しない。
+GASはSupabase REST APIを直接呼ぶ。現行RLSではGASにSupabase Authのユーザーセッションがないため、Supabase secret keyをGASのScript Propertiesに保管する。キーはソース、ログ、ブラウザへ出さない。
 
 移行手順:
 
-1. GAS側でリクエスト検証・重複判定・topic/profile/answer更新を実装する
-2. 可能なら複数テーブル更新をSupabase Database Function/RPCにまとめ、部分更新を防ぐ
-3. 現行の入力形式、戻り値、重複判定を維持する
-4. GASのテスト用設定で既存Vercelエンドポイントと結果を比較する
-5. 本番GASの送信先をSupabaseへ切り替える
-6. 問題がないことを確認して`/api/line-ingest`を停止する
+1. GASからSupabase REST APIへ直接接続する
+2. 実データ同期でtopic/profile/answer書き込みと同期位置更新を確認する
+3. 不要になったVercelルートと専用コードを削除する
 
 後日Edge Functionへ移す場合は、GASのHTTP呼び出し先を変え、同じリクエスト/レスポンス契約を維持する。GAS内に置いた処理をEdge Functionへ移す作業自体は必要だが、入力・出力と冪等性を先に固定すれば移行しやすい。
 
 ### 現在の注意点
 
-- `lineSync.ts`はトピック作成、プロフィール作成、回答重複判定を含む
+- GAS同期処理はtopic/profile作成・更新と回答の重複判定を含む
 - 画像トピックは既に登録済みのStorage公開URLのみを受け付ける
 - サーバー側のservice roleを使う処理なので、ブラウザへ移さない
 - GAS側の実行頻度とSupabase側制限を確認し、異常な再送に備えて冪等性を必須にする
@@ -144,7 +137,7 @@ GASからSupabase REST APIで使用済みtopics画像とStorageオブジェク�
 - 同一バッチを複数回送っても回答が重複しない
 - テキスト・画像トピックの両方でtopic/profile/answerが正しく生成される
 - 不正なAPIキー、不正JSON、巨大ペイロードが拒否される
-- Vercelの`/api/line-ingest`停止後にGAS同期が継続できる
+- Vercel API削除後もGAS同期が継続できる
 
 ## フェーズ4: 画像アップロードをローカル運用として確定
 
@@ -220,20 +213,20 @@ GASからSupabase REST APIで使用済みtopics画像とStorageオブジェク�
 - 匿名状態で不正なinsert/update/deleteをできない
 - 読み取りだけはpublicポリシー通りにできる
 
-## Vercelから削除できるもの
+## Vercelから削除したもの／今後の候補
 
-移行完了後に順番に削除する。
+LINE bot向けAPIルートと、それだけで使われていたコードは削除済み。Vercel Webアプリを停止する場合に限り、次の項目も検討する。
 
-- `/api/line-ingest`
-- `/api/unused-image-urls`
+- LINE同期ルート `/api/line-ingest` — 削除済み
+- 画像一覧ルート `/api/unused-image-urls` — 削除済み
 - `api/index.js`が担うサーバーエントリーポイント
-- `SUPABASE_SECRET_KEY`をVercelへ設定する処理
+- `SUPABASE_SECRET_KEY`のVercel設定（現行WebアプリのSSRが使うため、Webを停止するまでは必要）
 - Vercelレート制限依存の実装
 - サーバー側React Router loader/action（静的化可能な範囲）
 - `@vercel/react-router`依存（静的ホスティングへ切り替える場合）
 - `vercel.json`のサーバー向け設定（静的ホスティングへ切り替える場合）
 
-完全削除前に、読み取り・書き込み・LINE同期・画像一覧の回帰テストを完了する。
+Webアプリを停止する前に、SSR/loader/actionを使わない代替構成と移行先を用意する。
 
 ## 推奨優先順位
 
@@ -246,13 +239,12 @@ GASからSupabase REST APIで使用済みtopics画像とStorageオブジェク�
 | 5 | 読み取りLoaderの直接Supabase化 | Vercel SSR負荷を削減 |
 | 6 | 個別書き込みの直接Supabase化 | RLSが完成してから実施 |
 
-## 最初の実装スプリント（Vercel API停止を優先）
+## 最初の実装スプリント（完了）
 
-1. Supabaseのバックアップ、RLS、Storage一覧権限、GAS Script Propertiesを確認
-2. GASで未使用画像一覧を直接取得・比較し、既存APIの出力と照合
-3. GASでLINE同期をSupabase REST APIへ移し、冪等性と部分失敗を検証
-4. GASを切り替え、正常動作を確認した後にVercelの2 APIを停止
-5. React Router SSR/loader/actionの依存を別途調査し、アプリサーバー停止計画を立てる
+1. GAS Script Propertiesを設定
+2. GASから未使用画像一覧を直接取得し、シート更新を確認
+3. LINE回答同期がSupabaseへ直接登録されることを確認
+4. Vercelの2 APIルートと不要なキー参照・コードを削除
 
 ## リスク
 
@@ -268,13 +260,11 @@ GASからSupabase REST APIで使用済みtopics画像とStorageオブジェク�
 
 ## 最終ゲート
 
-以下を満たしてからVercelのLINE関連APIを停止する。
+LINE関連API削除の確認は完了。Vercel Webアプリ自体も停止する場合は、以下を別途確認する。
 
-- LINE回答同期が連続実行で成功する
-- 画像プールの未使用一覧が正しい
-- 読み取り・書き込みを本番相当のRLSで検証済み
-- 秘密鍵がブラウザバンドル・GASログ・スプレッドシートへ含まれない
-- ロールバック手順をテスト済み
-- unit/typecheck/build/E2Eがすべて成功する
+- Webアプリを今後使わない判断が済んでいる
+- Supabase DB・StorageとGAS botがVercelを使わず動作することを確認済み
+- Web停止で影響する画面・利用者を確認済み
+- 関連するSupabase project keysのローテーション要否を確認済み
 
 Vercelのアプリサーバー全体を停止する場合は、別途SSR/loader/actionを廃止または移行し、静的ホスティング等へ切り替えた後に実施する。

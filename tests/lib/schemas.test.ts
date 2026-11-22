@@ -5,7 +5,6 @@ import { FavoriteSchema } from '~/lib/schemas/favorite';
 import { IdentitySchema } from '~/lib/schemas/identity';
 import { TopicSchema } from '~/lib/schemas/topic';
 import { UserSchema } from '~/lib/schemas/user';
-import { LineSyncTimestampSchema } from '~/lib/schemas/line-sync';
 
 describe('Schemas', () => {
   describe('AnswerSchema', () => {
@@ -139,14 +138,4 @@ describe('Schemas', () => {
     });
   });
 
-  describe('LineSyncTimestampSchema', () => {
-    it('should normalize to ISO string', () => {
-      const parsed = LineSyncTimestampSchema.parse(new Date('2023-01-01T00:00:00Z'));
-      expect(parsed).toBe('2023-01-01T00:00:00.000Z');
-    });
-
-    it('should reject invalid date', () => {
-      expect(() => LineSyncTimestampSchema.parse('invalid-date')).toThrow();
-    });
-  });
 });
